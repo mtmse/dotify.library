@@ -7,14 +7,14 @@ class AncestorContext {
     private final BlockProperties blockProperties;
     private final Integer volumeKeepPriority;
     private int listIterator;
-    // the scope this OBFL block defines, if it has keep-with-previous-sheets, otherwise null
-    private BlockAddress keepWithPreviousSheetsScope;
+    // the address of the first Block created for this OBFL block, which identifies the OBFL block
+    private BlockAddress firstBlockAddress;
 
     AncestorContext(BlockProperties props, Integer volumeKeep) {
         this.blockProperties = props;
         this.volumeKeepPriority = volumeKeep;
         this.listIterator = 0;
-        this.keepWithPreviousSheetsScope = null;
+        this.firstBlockAddress = null;
     }
 
     public BlockProperties getBlockProperties() {
@@ -34,11 +34,11 @@ class AncestorContext {
         listIterator = value;
     }
 
-    public BlockAddress getKeepWithPreviousSheetsScope() {
-        return keepWithPreviousSheetsScope;
+    public BlockAddress getFirstBlockAddress() {
+        return firstBlockAddress;
     }
 
-    public void setKeepWithPreviousSheetsScope(BlockAddress value) {
-        keepWithPreviousSheetsScope = value;
+    public void setFirstBlockAddress(BlockAddress value) {
+        firstBlockAddress = value;
     }
 }

@@ -63,7 +63,7 @@ public class PageImpl implements Page {
     private boolean hasRows;
     private boolean isVolBreakAllowed;
     private Map<BlockAddress, Integer> keepWithPreviousSheetsEndingHere;
-    private Set<BlockAddress> keepWithPreviousSheetsScopesOnPage;
+    private Set<BlockAddress> keepWithPreviousSheetsNodesOnPage;
     private VolumeKeepPriority volumeBreakAfterPriority;
     private final BrailleTranslator filter;
 
@@ -91,7 +91,7 @@ public class PageImpl implements Page {
         this.flowHeight = master.getFlowHeight(template);
         this.isVolBreakAllowed = true;
         this.keepWithPreviousSheetsEndingHere = new HashMap<>();
-        this.keepWithPreviousSheetsScopesOnPage = new HashSet<>();
+        this.keepWithPreviousSheetsNodesOnPage = new HashSet<>();
         this.volumeBreakAfterPriority = VolumeKeepPriority.empty();
         if (master.duplex() && details.getPageId().getOrdinal() % 2 == 1) {
             this.finalRows = new BorderManager(master, fcontext, master.getOuterMargin(), master.getInnerMargin());
@@ -477,15 +477,15 @@ public class PageImpl implements Page {
         return flowHeight;
     }
 
-    void addKeepWithPreviousSheetsEndingHere(BlockAddress endingScope, int value) {
-        if (endingScope == null) {
+    void addKeepWithPreviousSheetsEndingHere(BlockAddress node, int value) {
+        if (node == null || value <= 0) {
             return;
         }
-        keepWithPreviousSheetsEndingHere.put(endingScope, value);
+        keepWithPreviousSheetsEndingHere.put(node, value);
     }
 
-    void addKeepWithPreviousSheetsScopesOnPage(List<BlockAddress> scopes) {
-        keepWithPreviousSheetsScopesOnPage.addAll(scopes);
+    void addKeepWithPreviousSheetsNodesOnPage(List<BlockAddress> nodes) {
+        keepWithPreviousSheetsNodesOnPage.addAll(nodes);
     }
 
     void setAllowsVolumeBreak(boolean value) {
@@ -497,24 +497,25 @@ public class PageImpl implements Page {
     }
 
     /**
-     * Gets the keep-with-previous-sheets values of the OBFL blocks that end on this page. Several
-     * OBFL blocks can end on the same page, hence a map.
+     * Gets the keep-with-previous-sheets values of the OBFL blocks (nodes) that end on this page.
+     * Several can end on the same page, hence a map. A node is identified by the address of its
+     * first block.
      *
-     * @return the number of sheets to keep, by scope, never null
-     * @see org.daisy.dotify.formatter.impl.core.Block#getEndingKeepWithPreviousSheetsScope()
+     * @return the number of sheets to keep, by node, never null
+     * @see org.daisy.dotify.formatter.impl.core.Block#getFirstBlockOfOriginNode()
      */
     public Map<BlockAddress, Integer> getKeepWithPreviousSheetsEndingHere() {
         return keepWithPreviousSheetsEndingHere;
     }
 
     /**
-     * Gets the keep-with-previous-sheets scopes that have content on this page.
+     * Gets the OBFL blocks (nodes) with keep-with-previous-sheets that have rows on this page.
      *
-     * @return the scopes, never null
-     * @see org.daisy.dotify.formatter.impl.core.Block#getEnclosingKeepWithPreviousSheetsScopes()
+     * @return the nodes, each identified by the address of its first block, never null
+     * @see org.daisy.dotify.formatter.impl.core.Block#getAncestorsWithKeepWithPreviousSheets()
      */
-    public Set<BlockAddress> getKeepWithPreviousSheetsScopesOnPage() {
-        return keepWithPreviousSheetsScopesOnPage;
+    public Set<BlockAddress> getKeepWithPreviousSheetsNodesOnPage() {
+        return keepWithPreviousSheetsNodesOnPage;
     }
 
     PageTemplate getPageTemplate() {

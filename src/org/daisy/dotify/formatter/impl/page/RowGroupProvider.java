@@ -159,7 +159,7 @@ class RowGroupProvider {
             if (bcm.hasInnerPreContentRows()) {
                 return setPropertiesThatDependOnHasNext(
                     new RowGroup.Builder(master.getRowSpacing(), makeInvisible(bcm.getInnerPreContentRows()))
-                        .enclosingKeepWithPreviousSheetsScopes(g.getEnclosingKeepWithPreviousSheetsScopes())
+                        .ancestorsWithKeepWithPreviousSheets(g.getAncestorsWithKeepWithPreviousSheets())
                         .mergeable(false)
                         .lineProperties(lineProps)
                         .collapsible(false)
@@ -174,10 +174,10 @@ class RowGroupProvider {
             phase++;
             //TODO: Does this interfere with collapsing margins?
             if (shouldAddGroupForEmptyContent()) {
-                // This group has no content, so it gets no enclosing keep-with-previous-sheets scopes:
-                // a keep ending here is measured from the last sheet where the scope has rows. It isn't
-                // breakable, so it always lands on the same page as any post content rows that also
-                // carry the keep.
+                // This group has no rows, so it doesn't count as content of the ancestors with
+                // keep-with-previous-sheets: a keep ending here is measured from the last sheet where
+                // the OBFL block has rows. It isn't breakable, so it always lands on the same page as
+                // any post content rows that also carry the keep.
                 RowGroup.Builder rgb = setPropertiesForFirstContentRowGroup(
                     new RowGroup.Builder(master.getRowSpacing(), new ArrayList<RowImpl>())
                         .mergeable(true)
@@ -187,7 +187,7 @@ class RowGroupProvider {
                         .breakable(false),
                     bc.getRefs(),
                     g
-                ).keepWithPreviousSheets(g.getEndingKeepWithPreviousSheetsScope(), g.getKeepWithPreviousSheets());
+                ).keepWithPreviousSheets(g.getFirstBlockOfOriginNode(), g.getKeepWithPreviousSheets());
                 return setPropertiesThatDependOnHasNext(rgb, hasNext(), g).build();
             }
         }
@@ -203,7 +203,7 @@ class RowGroupProvider {
                     owc.storeRowCount(bc.getRefs());
                 }
                 RowGroup.Builder rgb = new RowGroup.Builder(master.getRowSpacing()).add(r)
-                        .enclosingKeepWithPreviousSheetsScopes(g.getEnclosingKeepWithPreviousSheetsScopes())
+                        .ancestorsWithKeepWithPreviousSheets(g.getAncestorsWithKeepWithPreviousSheets())
                         .mergeable(bcm.supportsVariableWidth())
                         .lineProperties(lineProps)
                         .collapsible(false)
@@ -220,7 +220,7 @@ class RowGroupProvider {
                 }
                 if (!hasNext && !bcm.hasPostContentRows()) {
                     // this is the last row of the block
-                    rgb.keepWithPreviousSheets(g.getEndingKeepWithPreviousSheetsScope(), g.getKeepWithPreviousSheets());
+                    rgb.keepWithPreviousSheets(g.getFirstBlockOfOriginNode(), g.getKeepWithPreviousSheets());
                 }
                 firstRow = false;
                 keepWithNext = keepWithNext - 1;
@@ -234,8 +234,8 @@ class RowGroupProvider {
             if (bcm.hasPostContentRows()) {
                 return setPropertiesThatDependOnHasNext(
                     new RowGroup.Builder(master.getRowSpacing(), makeInvisible(bcm.getPostContentRows()))
-                        .enclosingKeepWithPreviousSheetsScopes(g.getEnclosingKeepWithPreviousSheetsScopes())
-                        .keepWithPreviousSheets(g.getEndingKeepWithPreviousSheetsScope(), g.getKeepWithPreviousSheets())
+                        .ancestorsWithKeepWithPreviousSheets(g.getAncestorsWithKeepWithPreviousSheets())
+                        .keepWithPreviousSheets(g.getFirstBlockOfOriginNode(), g.getKeepWithPreviousSheets())
                         .mergeable(false)
                         .lineProperties(lineProps)
                         .collapsible(false)

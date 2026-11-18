@@ -29,9 +29,8 @@ public abstract class Block {
     private FormattingTypes.BreakBefore breakBefore;
     private FormattingTypes.Keep keep;
     private int keepWithNext;
-    private BlockAddress endingKeepWithPreviousSheetsScope;
     private int keepWithPreviousSheets;
-    private List<BlockAddress> enclosingKeepWithPreviousSheetsScopes;
+    private List<BlockAddress> ancestorsWithKeepWithPreviousSheets;
     private int keepWithNextSheets;
     private Integer avoidVolumeBreakInsidePriority;
     private Integer avoidVolumeBreakAfterPriority;
@@ -44,6 +43,7 @@ public abstract class Block {
     private boolean isVolatile;
     private BlockAddress blockAddress;
     private TreeInfo treeInfo;
+    private BlockAddress firstBlockOfOriginNode;
 
     Block(String blockId, RowDataProperties rdp, RenderingScenario rs) {
         this.context = null;
@@ -52,9 +52,9 @@ public abstract class Block {
         this.breakBefore = FormattingTypes.BreakBefore.AUTO;
         this.keep = FormattingTypes.Keep.AUTO;
         this.keepWithNext = 0;
-        this.endingKeepWithPreviousSheetsScope = null;
         this.keepWithPreviousSheets = 0;
-        this.enclosingKeepWithPreviousSheetsScopes = Collections.emptyList();
+        this.ancestorsWithKeepWithPreviousSheets = Collections.emptyList();
+        this.firstBlockOfOriginNode = null;
         this.keepWithNextSheets = 0;
         this.avoidVolumeBreakInsidePriority = null;
         this.avoidVolumeBreakAfterPriority = null;
@@ -74,9 +74,9 @@ public abstract class Block {
         this.breakBefore = template.breakBefore;
         this.keep = template.keep;
         this.keepWithNext = template.keepWithNext;
-        this.endingKeepWithPreviousSheetsScope = template.endingKeepWithPreviousSheetsScope;
         this.keepWithPreviousSheets = template.keepWithPreviousSheets;
-        this.enclosingKeepWithPreviousSheetsScopes = template.enclosingKeepWithPreviousSheetsScopes;
+        this.ancestorsWithKeepWithPreviousSheets = template.ancestorsWithKeepWithPreviousSheets;
+        this.firstBlockOfOriginNode = template.firstBlockOfOriginNode;
         this.keepWithNextSheets = template.keepWithNextSheets;
         this.avoidVolumeBreakInsidePriority = template.avoidVolumeBreakInsidePriority;
         this.avoidVolumeBreakAfterPriority = template.avoidVolumeBreakAfterPriority;
@@ -195,6 +195,20 @@ public abstract class Block {
     }
 
     /**
+     * Gets the address of the first block that was created for this block's origin node. All blocks
+     * with the same origin node return the same address, so it identifies the origin node.
+     *
+     * @return the address, or null if this block has no origin node
+     */
+    public BlockAddress getFirstBlockOfOriginNode() {
+        return firstBlockOfOriginNode;
+    }
+
+    void setFirstBlockOfOriginNode(BlockAddress address) {
+        this.firstBlockOfOriginNode = address;
+    }
+
+    /**
      * Returns true if this RowDataManager contains objects that makes the formatting volatile,
      * i.e. prone to change due to for example cross references.
      *
@@ -218,39 +232,29 @@ public abstract class Block {
     }
 
     /**
-     * Gets the scope of the OBFL block with <code>keep-with-previous-sheets</code> that ends in this
-     * block, if any.
+     * Gets the keep-with-previous-sheets value of this block's origin node, if the origin node ends
+     * in this block. An OBFL block always ends in a block that was created for it, because ending
+     * a child starts a new block for the parent.
      *
-     * <p>Such an OBFL block defines a scope, identified by the address of the first {@link Block}
-     * created for it, and its keep only applies to sheets within that scope. At most one OBFL block
-     * ends in a block, because ending an OBFL block starts a new block for its parent.</p>
-     *
-     * @return the scope, or null if no OBFL block with keep-with-previous-sheets ends here
-     * @see #getKeepWithPreviousSheets()
-     */
-    public BlockAddress getEndingKeepWithPreviousSheetsScope() {
-        return endingKeepWithPreviousSheetsScope;
-    }
-
-    /**
-     * Gets the keep-with-previous-sheets value of the OBFL block that ends in this block.
-     *
-     * @return the number of sheets to keep, 0 if no such OBFL block ends here
-     * @see #getEndingKeepWithPreviousSheetsScope()
+     * @return the number of sheets to keep, 0 if the origin node doesn't end here or has no
+     *         keep-with-previous-sheets
+     * @see #getFirstBlockOfOriginNode()
      */
     public int getKeepWithPreviousSheets() {
         return keepWithPreviousSheets;
     }
 
     /**
-     * Gets the scopes of all OBFL blocks with <code>keep-with-previous-sheets</code> that this block
-     * is inside, its own OBFL block included. They are used to find the first and last sheet with
-     * content of each scope.
+     * Gets the ancestor nodes of this block that have <code>keep-with-previous-sheets</code>, its
+     * origin node included, outermost first. Each node is identified by the address of the first
+     * block that was created for it. They are used to find the first and last sheet with rows of
+     * each such node.
      *
-     * @return the enclosing scopes, never null
+     * @return the addresses, never null
+     * @see #getFirstBlockOfOriginNode()
      */
-    public List<BlockAddress> getEnclosingKeepWithPreviousSheetsScopes() {
-        return enclosingKeepWithPreviousSheetsScopes;
+    public List<BlockAddress> getAncestorsWithKeepWithPreviousSheets() {
+        return ancestorsWithKeepWithPreviousSheets;
     }
 
     public int getKeepWithNextSheets() {
@@ -277,13 +281,12 @@ public abstract class Block {
         this.keepWithNext = keepWithNext;
     }
 
-    void setKeepWithPreviousSheets(BlockAddress endingScope, int keepWithPreviousSheets) {
-        this.endingKeepWithPreviousSheetsScope = endingScope;
+    void setKeepWithPreviousSheets(int keepWithPreviousSheets) {
         this.keepWithPreviousSheets = keepWithPreviousSheets;
     }
 
-    void setEnclosingKeepWithPreviousSheetsScopes(List<BlockAddress> scopes) {
-        this.enclosingKeepWithPreviousSheetsScopes = scopes;
+    void setAncestorsWithKeepWithPreviousSheets(List<BlockAddress> ancestors) {
+        this.ancestorsWithKeepWithPreviousSheets = ancestors;
     }
 
     void setKeepWithNextSheets(int keepWithNextSheets) {

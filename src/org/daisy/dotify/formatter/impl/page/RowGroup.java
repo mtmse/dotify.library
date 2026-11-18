@@ -27,8 +27,8 @@ class RowGroup implements SplitPointUnit {
     private final boolean breakable, skippable, collapsible, lazyCollapse;
     private final List<String> ids;
     private final int keepWithNextSheets, keepWithPreviousSheets;
-    private final BlockAddress endingKeepWithPreviousSheetsScope;
-    private final List<BlockAddress> enclosingKeepWithPreviousSheetsScopes;
+    private final BlockAddress keepWithPreviousSheetsNode;
+    private final List<BlockAddress> ancestorsWithKeepWithPreviousSheets;
     private final VolumeKeepPriority avoidVolumeBreakAfterPriority;
     private final boolean lastInBlock;
     private final boolean mergeable;
@@ -42,8 +42,8 @@ class RowGroup implements SplitPointUnit {
         private final float rowDefault;
         private boolean breakable = false, skippable = false, collapsible = false;
         private int keepWithNextSheets = 0, keepWithPreviousSheets = 0;
-        private BlockAddress endingKeepWithPreviousSheetsScope = null;
-        private List<BlockAddress> enclosingKeepWithPreviousSheetsScopes = Collections.emptyList();
+        private BlockAddress keepWithPreviousSheetsNode = null;
+        private List<BlockAddress> ancestorsWithKeepWithPreviousSheets = Collections.emptyList();
         private boolean lazyCollapse = true;
         private VolumeKeepPriority avoidVolumeBreakAfterPriority = VolumeKeepPriority.empty();
         private boolean lastInBlock = false;
@@ -118,26 +118,26 @@ class RowGroup implements SplitPointUnit {
         }
 
         /**
-         * Sets the keep-with-previous-sheets of the OBFL block that ends in this row group.
+         * Sets the keep-with-previous-sheets of the OBFL block (node) that ends in this row group.
          *
-         * @param endingScope the scope of the OBFL block, or null if none ends here
-         * @param value       the number of sheets to keep
-         * @see org.daisy.dotify.formatter.impl.core.Block#getEndingKeepWithPreviousSheetsScope()
+         * @param node  the node, identified by the address of its first block
+         * @param value the number of sheets to keep, 0 if the node has no keep-with-previous-sheets
+         * @see org.daisy.dotify.formatter.impl.core.Block#getFirstBlockOfOriginNode()
          */
-        Builder keepWithPreviousSheets(BlockAddress endingScope, int value) {
-            this.endingKeepWithPreviousSheetsScope = endingScope;
+        Builder keepWithPreviousSheets(BlockAddress node, int value) {
+            this.keepWithPreviousSheetsNode = node;
             this.keepWithPreviousSheets = value;
             return this;
         }
 
         /**
-         * Sets the keep-with-previous-sheets scopes that this row group is inside.
+         * Sets the ancestor nodes with keep-with-previous-sheets of this row group's block.
          *
-         * @param value the enclosing scopes
-         * @see org.daisy.dotify.formatter.impl.core.Block#getEnclosingKeepWithPreviousSheetsScopes()
+         * @param value the nodes, each identified by the address of its first block
+         * @see org.daisy.dotify.formatter.impl.core.Block#getAncestorsWithKeepWithPreviousSheets()
          */
-        Builder enclosingKeepWithPreviousSheetsScopes(List<BlockAddress> value) {
-            this.enclosingKeepWithPreviousSheetsScopes = value;
+        Builder ancestorsWithKeepWithPreviousSheets(List<BlockAddress> value) {
+            this.ancestorsWithKeepWithPreviousSheets = value;
             return this;
         }
 
@@ -189,8 +189,8 @@ class RowGroup implements SplitPointUnit {
         }
         this.keepWithNextSheets = builder.keepWithNextSheets;
         this.keepWithPreviousSheets = builder.keepWithPreviousSheets;
-        this.endingKeepWithPreviousSheetsScope = builder.endingKeepWithPreviousSheetsScope;
-        this.enclosingKeepWithPreviousSheetsScopes = builder.enclosingKeepWithPreviousSheetsScopes;
+        this.keepWithPreviousSheetsNode = builder.keepWithPreviousSheetsNode;
+        this.ancestorsWithKeepWithPreviousSheets = builder.ancestorsWithKeepWithPreviousSheets;
         this.avoidVolumeBreakAfterPriority = builder.avoidVolumeBreakAfterPriority;
         this.lastInBlock = builder.lastInBlock;
         this.mergeable = builder.mergeable;
@@ -215,8 +215,8 @@ class RowGroup implements SplitPointUnit {
         this.lazyCollapse = template.lazyCollapse;
         this.keepWithNextSheets = template.keepWithNextSheets;
         this.keepWithPreviousSheets = template.keepWithPreviousSheets;
-        this.endingKeepWithPreviousSheetsScope = template.endingKeepWithPreviousSheetsScope;
-        this.enclosingKeepWithPreviousSheetsScopes = template.enclosingKeepWithPreviousSheetsScopes;
+        this.keepWithPreviousSheetsNode = template.keepWithPreviousSheetsNode;
+        this.ancestorsWithKeepWithPreviousSheets = template.ancestorsWithKeepWithPreviousSheets;
         this.avoidVolumeBreakAfterPriority = template.avoidVolumeBreakAfterPriority;
         this.lastInBlock = template.lastInBlock;
         this.mergeable = template.mergeable;
@@ -345,12 +345,12 @@ class RowGroup implements SplitPointUnit {
         return keepWithPreviousSheets;
     }
 
-    public BlockAddress getEndingKeepWithPreviousSheetsScope() {
-        return endingKeepWithPreviousSheetsScope;
+    public BlockAddress getKeepWithPreviousSheetsNode() {
+        return keepWithPreviousSheetsNode;
     }
 
-    public List<BlockAddress> getEnclosingKeepWithPreviousSheetsScopes() {
-        return enclosingKeepWithPreviousSheetsScopes;
+    public List<BlockAddress> getAncestorsWithKeepWithPreviousSheets() {
+        return ancestorsWithKeepWithPreviousSheets;
     }
 
     /**

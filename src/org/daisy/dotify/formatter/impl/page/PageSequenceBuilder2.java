@@ -869,10 +869,10 @@ public class PageSequenceBuilder2 {
             p.setAllowsVolumeBreak(false);
         }
         p.addKeepWithPreviousSheetsEndingHere(
-            rg.getEndingKeepWithPreviousSheetsScope(),
+            rg.getKeepWithPreviousSheetsNode(),
             rg.getKeepWithPreviousSheets()
         );
-        p.addKeepWithPreviousSheetsScopesOnPage(rg.getEnclosingKeepWithPreviousSheetsScopes());
+        p.addKeepWithPreviousSheetsNodesOnPage(rg.getAncestorsWithKeepWithPreviousSheets());
     }
 
     private void reassignCollection() throws PaginatorException {

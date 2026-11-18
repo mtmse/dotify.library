@@ -191,12 +191,6 @@ public class FormatterCoreImpl extends Stack<Block> implements FormatterCore, Bl
         }
         propsContext.push(ac);
         Block c = newBlock(blockId, rdp.build());
-        if (p.getKeepWithPreviousSheets() > 0) {
-            // the scope is the address of the first block, so newBlock() computed the enclosing
-            // scopes before this block's own scope existed: compute them again
-            ac.setKeepWithPreviousSheetsScope(c.getBlockAddress());
-            c.setEnclosingKeepWithPreviousSheetsScopes(getEnclosingKeepWithPreviousSheetsScopes());
-        }
         c.setBreakBeforeType(p.getBreakBeforeType());
         c.setKeepType(p.getKeepType());
         c.setKeepWithNext(p.getKeepWithNext());
@@ -278,9 +272,7 @@ public class FormatterCoreImpl extends Stack<Block> implements FormatterCore, Bl
             }
             builder.innerSpaceAfter(p.getPadding().getBottomSpacing()).
                     outerSpaceAfter(bi.getRowDataProperties().getOuterSpaceAfter() + p.getMargin().getBottomSpacing());
-            if (ac.getKeepWithPreviousSheetsScope() != null) {
-                bi.setKeepWithPreviousSheets(ac.getKeepWithPreviousSheetsScope(), p.getKeepWithPreviousSheets());
-            }
+            bi.setKeepWithPreviousSheets(p.getKeepWithPreviousSheets());
             bi.setRowDataProperties(builder.build());
         }
         leftMarginComps.pop();
@@ -325,20 +317,36 @@ public class FormatterCoreImpl extends Stack<Block> implements FormatterCore, Bl
         currentBlockAddress = new BlockAddress(groupNumber, currentBlockAddress.getBlockNumber() + 1);
         block.setBlockAddress(currentBlockAddress);
         block.setTreeInfo(blocksClosedSinceLastNewBlock, propsContext.size());
-        block.setEnclosingKeepWithPreviousSheetsScopes(getEnclosingKeepWithPreviousSheetsScopes());
+        setOriginNodeInfo(block);
         blocksClosedSinceLastNewBlock = 0;
         return this.push(block);
     }
 
-    private List<BlockAddress> getEnclosingKeepWithPreviousSheetsScopes() {
-        List<BlockAddress> scopes = new ArrayList<>();
+    /**
+     * Tells a new block which OBFL block it was created for (its origin node), and which of its
+     * ancestor nodes have keep-with-previous-sheets. A node is identified by the address of the
+     * first block that was created for it.
+     *
+     * @param block the new block, with its address set
+     */
+    private void setOriginNodeInfo(Block block) {
+        if (propsContext.isEmpty()) {
+            return;
+        }
+        // The first block that is created for an OBFL block identifies that OBFL block
+        AncestorContext originNode = propsContext.peek();
+        if (originNode.getFirstBlockAddress() == null) {
+            originNode.setFirstBlockAddress(block.getBlockAddress());
+        }
+        block.setFirstBlockOfOriginNode(originNode.getFirstBlockAddress());
+        // Collect the ancestors with keep-with-previous-sheets, outermost first
+        List<BlockAddress> ancestors = new ArrayList<>();
         for (AncestorContext ac : propsContext) {
-            // only ancestors with keep-with-previous-sheets define a scope
-            if (ac.getKeepWithPreviousSheetsScope() != null) {
-                scopes.add(ac.getKeepWithPreviousSheetsScope());
+            if (ac.getBlockProperties().getKeepWithPreviousSheets() > 0) {
+                ancestors.add(ac.getFirstBlockAddress());
             }
         }
-        return Collections.unmodifiableList(scopes);
+        block.setAncestorsWithKeepWithPreviousSheets(Collections.unmodifiableList(ancestors));
     }
 
     public Block getCurrentBlock() {
@@ -583,7 +591,7 @@ public class FormatterCoreImpl extends Stack<Block> implements FormatterCore, Bl
         );
         currentBlockAddress = new BlockAddress(groupNumber, currentBlockAddress.getBlockNumber() + 1);
         table.setBlockAddress(currentBlockAddress);
-        table.setEnclosingKeepWithPreviousSheetsScopes(getEnclosingKeepWithPreviousSheetsScopes());
+        setOriginNodeInfo(table);
         add(table);
         //no need to create and configure a regular block (as is done in startBlock)
         //if there is a list item, we ignore it

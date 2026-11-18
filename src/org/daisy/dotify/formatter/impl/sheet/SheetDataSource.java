@@ -66,9 +66,10 @@ public class SheetDataSource implements SplitPointDataSource<Sheet, SheetDataSou
     private SectionProperties sectionProperties;
     private int sheetIndex; // sheets created from current sequence or being created
     private Deque<SheetIdentity> previousSheets; // all sheets created from the current sequence
-    // first and last sheet (sheetIndex) where each keep-with-previous-sheets scope has rows
-    private Map<BlockAddress, Integer> firstSheetOfKeepScope;
-    private Map<BlockAddress, Integer> lastSheetOfKeepScope;
+    // first and last sheet (sheetIndex) where each OBFL block (node) with keep-with-previous-sheets
+    // has rows; a node is identified by the address of its first block
+    private Map<BlockAddress, Integer> firstSheetOfKeepNode;
+    private Map<BlockAddress, Integer> lastSheetOfKeepNode;
     private int pageIndex; // keeps track of whether we are on a right- or left-hand page
     private String counter;
     private int initialPageOffset;
@@ -101,8 +102,8 @@ public class SheetDataSource implements SplitPointDataSource<Sheet, SheetDataSou
         this.sectionProperties = null;
         this.sheetIndex = 0;
         this.previousSheets = new LinkedList<>();
-        this.firstSheetOfKeepScope = new HashMap<>();
-        this.lastSheetOfKeepScope = new HashMap<>();
+        this.firstSheetOfKeepNode = new HashMap<>();
+        this.lastSheetOfKeepNode = new HashMap<>();
         this.pageIndex = 0;
         this.counter = null;
         this.initialPageOffset = 0;
@@ -141,8 +142,8 @@ public class SheetDataSource implements SplitPointDataSource<Sheet, SheetDataSou
         this.sheetIndex = template.sheetIndex;
         this.pageIndex = template.pageIndex;
         this.previousSheets = new LinkedList<>(template.previousSheets);
-        this.firstSheetOfKeepScope = new HashMap<>(template.firstSheetOfKeepScope);
-        this.lastSheetOfKeepScope = new HashMap<>(template.lastSheetOfKeepScope);
+        this.firstSheetOfKeepNode = new HashMap<>(template.firstSheetOfKeepNode);
+        this.lastSheetOfKeepNode = new HashMap<>(template.lastSheetOfKeepNode);
         if (template.sheetBuffer.size() > offset) {
             this.sheetBuffer = new ArrayList<>(template.sheetBuffer.subList(offset, template.sheetBuffer.size()));
         } else {
@@ -320,8 +321,8 @@ public class SheetDataSource implements SplitPointDataSource<Sheet, SheetDataSou
                 if (!previousSheets.isEmpty()) {
                     previousSheets = new LinkedList<>();
                 }
-                firstSheetOfKeepScope = new HashMap<>();
-                lastSheetOfKeepScope = new HashMap<>();
+                firstSheetOfKeepNode = new HashMap<>();
+                lastSheetOfKeepNode = new HashMap<>();
             }
             int currentSize = sheetBuffer.size();
             while (psb.hasNext() && currentSize == sheetBuffer.size()) {
@@ -487,18 +488,20 @@ public class SheetDataSource implements SplitPointDataSource<Sheet, SheetDataSou
      * @param p The page that was just added to the sheet currently being built.
      */
     private void applyKeepWithPreviousSheets(PageImpl p) {
-        // Record the first and last sheet of each scope that has rows on this page
-        for (BlockAddress scope : p.getKeepWithPreviousSheetsScopesOnPage()) {
-            firstSheetOfKeepScope.putIfAbsent(scope, sheetIndex);
-            lastSheetOfKeepScope.put(scope, sheetIndex);
+        // Record the first and last sheet of each node that has rows on this page. This relies on
+        // the pages of a block sequence being passed here in order: the first sheet seen for a node
+        // is then its first sheet, and the sheet seen most recently is its last sheet so far.
+        for (BlockAddress node : p.getKeepWithPreviousSheetsNodesOnPage()) {
+            firstSheetOfKeepNode.putIfAbsent(node, sheetIndex);
+            lastSheetOfKeepNode.put(node, sheetIndex);
         }
         // Apply the keeps of the OBFL blocks that end on this page, limited to their own sheets
         for (Map.Entry<BlockAddress, Integer> ending : p.getKeepWithPreviousSheetsEndingHere().entrySet()) {
-            Integer firstSheet = firstSheetOfKeepScope.get(ending.getKey());
+            Integer firstSheet = firstSheetOfKeepNode.get(ending.getKey());
             if (firstSheet == null) {
                 continue;
             }
-            int lastSheet = lastSheetOfKeepScope.get(ending.getKey());
+            int lastSheet = lastSheetOfKeepNode.get(ending.getKey());
             int sheetsToKeep = Math.min(ending.getValue(), lastSheet - firstSheet);
             keepSheetWithPreviousSheets(previousSheets, sheetIndex - lastSheet, sheetsToKeep, rcontext);
         }
