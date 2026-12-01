@@ -21,13 +21,18 @@ import org.daisy.dotify.formatter.impl.core.PageTemplate;
 import org.daisy.dotify.formatter.impl.core.PaginatorException;
 import org.daisy.dotify.formatter.impl.row.MarginProperties;
 import org.daisy.dotify.formatter.impl.row.RowImpl;
+import org.daisy.dotify.formatter.impl.search.BlockAddress;
 import org.daisy.dotify.formatter.impl.search.PageDetails;
 import org.daisy.dotify.formatter.impl.search.VolumeKeepPriority;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -57,7 +62,8 @@ public class PageImpl implements Page {
 
     private boolean hasRows;
     private boolean isVolBreakAllowed;
-    private int keepPreviousSheets;
+    private Map<BlockAddress, Integer> keepWithPreviousSheetsEndingHere;
+    private Set<BlockAddress> keepWithPreviousSheetsNodesOnPage;
     private VolumeKeepPriority volumeBreakAfterPriority;
     private final BrailleTranslator filter;
 
@@ -84,7 +90,8 @@ public class PageImpl implements Page {
         this.template = master.getTemplate(details.getPageNumber());
         this.flowHeight = master.getFlowHeight(template);
         this.isVolBreakAllowed = true;
-        this.keepPreviousSheets = 0;
+        this.keepWithPreviousSheetsEndingHere = new HashMap<>();
+        this.keepWithPreviousSheetsNodesOnPage = new HashSet<>();
         this.volumeBreakAfterPriority = VolumeKeepPriority.empty();
         if (master.duplex() && details.getPageId().getOrdinal() % 2 == 1) {
             this.finalRows = new BorderManager(master, fcontext, master.getOuterMargin(), master.getInnerMargin());
@@ -470,8 +477,15 @@ public class PageImpl implements Page {
         return flowHeight;
     }
 
-    void setKeepWithPreviousSheets(int value) {
-        keepPreviousSheets = Math.max(value, keepPreviousSheets);
+    void addKeepWithPreviousSheetsEndingHere(BlockAddress node, int value) {
+        if (node == null || value <= 0) {
+            return;
+        }
+        keepWithPreviousSheetsEndingHere.put(node, value);
+    }
+
+    void addKeepWithPreviousSheetsNodesOnPage(List<BlockAddress> nodes) {
+        keepWithPreviousSheetsNodesOnPage.addAll(nodes);
     }
 
     void setAllowsVolumeBreak(boolean value) {
@@ -482,8 +496,26 @@ public class PageImpl implements Page {
         return isVolBreakAllowed;
     }
 
-    public int keepPreviousSheets() {
-        return keepPreviousSheets;
+    /**
+     * Gets the keep-with-previous-sheets values of the OBFL blocks (nodes) that end on this page.
+     * Several can end on the same page, hence a map. A node is identified by the address of its
+     * first block.
+     *
+     * @return the number of sheets to keep, by node, never null
+     * @see org.daisy.dotify.formatter.impl.core.Block#getFirstBlockOfOriginNode()
+     */
+    public Map<BlockAddress, Integer> getKeepWithPreviousSheetsEndingHere() {
+        return keepWithPreviousSheetsEndingHere;
+    }
+
+    /**
+     * Gets the OBFL blocks (nodes) with keep-with-previous-sheets that have rows on this page.
+     *
+     * @return the nodes, each identified by the address of its first block, never null
+     * @see org.daisy.dotify.formatter.impl.core.Block#getAncestorsWithKeepWithPreviousSheets()
+     */
+    public Set<BlockAddress> getKeepWithPreviousSheetsNodesOnPage() {
+        return keepWithPreviousSheetsNodesOnPage;
     }
 
     PageTemplate getPageTemplate() {

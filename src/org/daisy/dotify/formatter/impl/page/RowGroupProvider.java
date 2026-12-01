@@ -159,6 +159,7 @@ class RowGroupProvider {
             if (bcm.hasInnerPreContentRows()) {
                 return setPropertiesThatDependOnHasNext(
                     new RowGroup.Builder(master.getRowSpacing(), makeInvisible(bcm.getInnerPreContentRows()))
+                        .ancestorsWithKeepWithPreviousSheets(g.getAncestorsWithKeepWithPreviousSheets())
                         .mergeable(false)
                         .lineProperties(lineProps)
                         .collapsible(false)
@@ -173,6 +174,10 @@ class RowGroupProvider {
             phase++;
             //TODO: Does this interfere with collapsing margins?
             if (shouldAddGroupForEmptyContent()) {
+                // This group has no rows, so it doesn't count as content of the ancestors with
+                // keep-with-previous-sheets: a keep ending here is measured from the last sheet where
+                // the OBFL block has rows. It isn't breakable, so it always lands on the same page as
+                // any post content rows that also carry the keep.
                 RowGroup.Builder rgb = setPropertiesForFirstContentRowGroup(
                     new RowGroup.Builder(master.getRowSpacing(), new ArrayList<RowImpl>())
                         .mergeable(true)
@@ -182,7 +187,7 @@ class RowGroupProvider {
                         .breakable(false),
                     bc.getRefs(),
                     g
-                );
+                ).keepWithPreviousSheets(g.getFirstBlockOfOriginNode(), g.getKeepWithPreviousSheets());
                 return setPropertiesThatDependOnHasNext(rgb, hasNext(), g).build();
             }
         }
@@ -198,6 +203,7 @@ class RowGroupProvider {
                     owc.storeRowCount(bc.getRefs());
                 }
                 RowGroup.Builder rgb = new RowGroup.Builder(master.getRowSpacing()).add(r)
+                        .ancestorsWithKeepWithPreviousSheets(g.getAncestorsWithKeepWithPreviousSheets())
                         .mergeable(bcm.supportsVariableWidth())
                         .lineProperties(lineProps)
                         .collapsible(false)
@@ -212,6 +218,10 @@ class RowGroupProvider {
                 if (firstRow) {
                     setPropertiesForFirstContentRowGroup(rgb, bc.getRefs(), g);
                 }
+                if (!hasNext && !bcm.hasPostContentRows()) {
+                    // this is the last row of the block
+                    rgb.keepWithPreviousSheets(g.getFirstBlockOfOriginNode(), g.getKeepWithPreviousSheets());
+                }
                 firstRow = false;
                 keepWithNext = keepWithNext - 1;
                 return setPropertiesThatDependOnHasNext(rgb, hasNext(), g).build();
@@ -224,6 +234,8 @@ class RowGroupProvider {
             if (bcm.hasPostContentRows()) {
                 return setPropertiesThatDependOnHasNext(
                     new RowGroup.Builder(master.getRowSpacing(), makeInvisible(bcm.getPostContentRows()))
+                        .ancestorsWithKeepWithPreviousSheets(g.getAncestorsWithKeepWithPreviousSheets())
+                        .keepWithPreviousSheets(g.getFirstBlockOfOriginNode(), g.getKeepWithPreviousSheets())
                         .mergeable(false)
                         .lineProperties(lineProps)
                         .collapsible(false)
@@ -264,8 +276,7 @@ class RowGroupProvider {
         return rgb.markers(crh.getGroupMarkers(g.getBlockAddress()))
             .anchors(crh.getGroupAnchors(g.getBlockAddress()))
             .identifiers(crh.getGroupIdentifiers(g.getBlockAddress()))
-            .keepWithNextSheets(g.getKeepWithNextSheets())
-            .keepWithPreviousSheets(g.getKeepWithPreviousSheets());
+            .keepWithNextSheets(g.getKeepWithNextSheets());
     }
 
     private static RowGroup.Builder setPropertiesThatDependOnHasNext(RowGroup.Builder rgb, boolean hasNext, Block g) {

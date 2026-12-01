@@ -43,6 +43,8 @@ import org.daisy.dotify.formatter.impl.segment.NewLineSegment;
 import org.daisy.dotify.formatter.impl.segment.PageNumberReference;
 import org.daisy.dotify.formatter.impl.segment.TextSegment;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -315,8 +317,36 @@ public class FormatterCoreImpl extends Stack<Block> implements FormatterCore, Bl
         currentBlockAddress = new BlockAddress(groupNumber, currentBlockAddress.getBlockNumber() + 1);
         block.setBlockAddress(currentBlockAddress);
         block.setTreeInfo(blocksClosedSinceLastNewBlock, propsContext.size());
+        setOriginNodeInfo(block);
         blocksClosedSinceLastNewBlock = 0;
         return this.push(block);
+    }
+
+    /**
+     * Tells a new block which OBFL block it was created for (its origin node), and which of its
+     * ancestor nodes have keep-with-previous-sheets. A node is identified by the address of the
+     * first block that was created for it.
+     *
+     * @param block the new block, with its address set
+     */
+    private void setOriginNodeInfo(Block block) {
+        if (propsContext.isEmpty()) {
+            return;
+        }
+        // The first block that is created for an OBFL block identifies that OBFL block
+        AncestorContext originNode = propsContext.peek();
+        if (originNode.getFirstBlockAddress() == null) {
+            originNode.setFirstBlockAddress(block.getBlockAddress());
+        }
+        block.setFirstBlockOfOriginNode(originNode.getFirstBlockAddress());
+        // Collect the ancestors with keep-with-previous-sheets, outermost first
+        List<BlockAddress> ancestors = new ArrayList<>();
+        for (AncestorContext ac : propsContext) {
+            if (ac.getBlockProperties().getKeepWithPreviousSheets() > 0) {
+                ancestors.add(ac.getFirstBlockAddress());
+            }
+        }
+        block.setAncestorsWithKeepWithPreviousSheets(Collections.unmodifiableList(ancestors));
     }
 
     public Block getCurrentBlock() {
@@ -561,6 +591,7 @@ public class FormatterCoreImpl extends Stack<Block> implements FormatterCore, Bl
         );
         currentBlockAddress = new BlockAddress(groupNumber, currentBlockAddress.getBlockNumber() + 1);
         table.setBlockAddress(currentBlockAddress);
+        setOriginNodeInfo(table);
         add(table);
         //no need to create and configure a regular block (as is done in startBlock)
         //if there is a list item, we ignore it

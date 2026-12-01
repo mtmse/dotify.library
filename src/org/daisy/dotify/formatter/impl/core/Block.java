@@ -9,6 +9,9 @@ import org.daisy.dotify.formatter.impl.search.BlockAddress;
 import org.daisy.dotify.formatter.impl.search.DefaultContext;
 import org.daisy.dotify.formatter.impl.segment.Segment;
 
+import java.util.Collections;
+import java.util.List;
+
 /**
  * <p>Provides a block of rows and the properties associated with it.</p>
  * <p><b>Note that this class does not map directly to OBFL blocks.</b>
@@ -27,6 +30,7 @@ public abstract class Block {
     private FormattingTypes.Keep keep;
     private int keepWithNext;
     private int keepWithPreviousSheets;
+    private List<BlockAddress> ancestorsWithKeepWithPreviousSheets;
     private int keepWithNextSheets;
     private Integer avoidVolumeBreakInsidePriority;
     private Integer avoidVolumeBreakAfterPriority;
@@ -39,6 +43,7 @@ public abstract class Block {
     private boolean isVolatile;
     private BlockAddress blockAddress;
     private TreeInfo treeInfo;
+    private BlockAddress firstBlockOfOriginNode;
 
     Block(String blockId, RowDataProperties rdp, RenderingScenario rs) {
         this.context = null;
@@ -48,6 +53,8 @@ public abstract class Block {
         this.keep = FormattingTypes.Keep.AUTO;
         this.keepWithNext = 0;
         this.keepWithPreviousSheets = 0;
+        this.ancestorsWithKeepWithPreviousSheets = Collections.emptyList();
+        this.firstBlockOfOriginNode = null;
         this.keepWithNextSheets = 0;
         this.avoidVolumeBreakInsidePriority = null;
         this.avoidVolumeBreakAfterPriority = null;
@@ -68,6 +75,8 @@ public abstract class Block {
         this.keep = template.keep;
         this.keepWithNext = template.keepWithNext;
         this.keepWithPreviousSheets = template.keepWithPreviousSheets;
+        this.ancestorsWithKeepWithPreviousSheets = template.ancestorsWithKeepWithPreviousSheets;
+        this.firstBlockOfOriginNode = template.firstBlockOfOriginNode;
         this.keepWithNextSheets = template.keepWithNextSheets;
         this.avoidVolumeBreakInsidePriority = template.avoidVolumeBreakInsidePriority;
         this.avoidVolumeBreakAfterPriority = template.avoidVolumeBreakAfterPriority;
@@ -186,6 +195,20 @@ public abstract class Block {
     }
 
     /**
+     * Gets the address of the first block that was created for this block's origin node. All blocks
+     * with the same origin node return the same address, so it identifies the origin node.
+     *
+     * @return the address, or null if this block has no origin node
+     */
+    public BlockAddress getFirstBlockOfOriginNode() {
+        return firstBlockOfOriginNode;
+    }
+
+    void setFirstBlockOfOriginNode(BlockAddress address) {
+        this.firstBlockOfOriginNode = address;
+    }
+
+    /**
      * Returns true if this RowDataManager contains objects that makes the formatting volatile,
      * i.e. prone to change due to for example cross references.
      *
@@ -208,8 +231,30 @@ public abstract class Block {
         return keepWithNext;
     }
 
+    /**
+     * Gets the keep-with-previous-sheets value of this block's origin node, if the origin node ends
+     * in this block. An OBFL block always ends in a block that was created for it, because ending
+     * a child starts a new block for the parent.
+     *
+     * @return the number of sheets to keep, 0 if the origin node doesn't end here or has no
+     *         keep-with-previous-sheets
+     * @see #getFirstBlockOfOriginNode()
+     */
     public int getKeepWithPreviousSheets() {
         return keepWithPreviousSheets;
+    }
+
+    /**
+     * Gets the ancestor nodes of this block that have <code>keep-with-previous-sheets</code>, its
+     * origin node included, outermost first. Each node is identified by the address of the first
+     * block that was created for it. They are used to find the first and last sheet with rows of
+     * each such node.
+     *
+     * @return the addresses, never null
+     * @see #getFirstBlockOfOriginNode()
+     */
+    public List<BlockAddress> getAncestorsWithKeepWithPreviousSheets() {
+        return ancestorsWithKeepWithPreviousSheets;
     }
 
     public int getKeepWithNextSheets() {
@@ -238,6 +283,10 @@ public abstract class Block {
 
     void setKeepWithPreviousSheets(int keepWithPreviousSheets) {
         this.keepWithPreviousSheets = keepWithPreviousSheets;
+    }
+
+    void setAncestorsWithKeepWithPreviousSheets(List<BlockAddress> ancestors) {
+        this.ancestorsWithKeepWithPreviousSheets = ancestors;
     }
 
     void setKeepWithNextSheets(int keepWithNextSheets) {

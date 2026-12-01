@@ -12,6 +12,7 @@ import org.daisy.dotify.formatter.impl.page.BlockSequence;
 import org.daisy.dotify.formatter.impl.page.PageImpl;
 import org.daisy.dotify.formatter.impl.page.PageSequenceBuilder2;
 import org.daisy.dotify.formatter.impl.page.RestartPaginationException;
+import org.daisy.dotify.formatter.impl.search.BlockAddress;
 import org.daisy.dotify.formatter.impl.search.BlockLineLocation;
 import org.daisy.dotify.formatter.impl.search.DefaultContext;
 import org.daisy.dotify.formatter.impl.search.DocumentSpace;
@@ -23,8 +24,10 @@ import org.daisy.dotify.formatter.impl.search.VolumeKeepPriority;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -63,6 +66,10 @@ public class SheetDataSource implements SplitPointDataSource<Sheet, SheetDataSou
     private SectionProperties sectionProperties;
     private int sheetIndex; // sheets created from current sequence or being created
     private Deque<SheetIdentity> previousSheets; // all sheets created from the current sequence
+    // first and last sheet (sheetIndex) where each OBFL block (node) with keep-with-previous-sheets
+    // has rows; a node is identified by the address of its first block
+    private Map<BlockAddress, Integer> firstSheetOfKeepNode;
+    private Map<BlockAddress, Integer> lastSheetOfKeepNode;
     private int pageIndex; // keeps track of whether we are on a right- or left-hand page
     private String counter;
     private int initialPageOffset;
@@ -95,6 +102,8 @@ public class SheetDataSource implements SplitPointDataSource<Sheet, SheetDataSou
         this.sectionProperties = null;
         this.sheetIndex = 0;
         this.previousSheets = new LinkedList<>();
+        this.firstSheetOfKeepNode = new HashMap<>();
+        this.lastSheetOfKeepNode = new HashMap<>();
         this.pageIndex = 0;
         this.counter = null;
         this.initialPageOffset = 0;
@@ -133,6 +142,8 @@ public class SheetDataSource implements SplitPointDataSource<Sheet, SheetDataSou
         this.sheetIndex = template.sheetIndex;
         this.pageIndex = template.pageIndex;
         this.previousSheets = new LinkedList<>(template.previousSheets);
+        this.firstSheetOfKeepNode = new HashMap<>(template.firstSheetOfKeepNode);
+        this.lastSheetOfKeepNode = new HashMap<>(template.lastSheetOfKeepNode);
         if (template.sheetBuffer.size() > offset) {
             this.sheetBuffer = new ArrayList<>(template.sheetBuffer.subList(offset, template.sheetBuffer.size()));
         } else {
@@ -310,6 +321,8 @@ public class SheetDataSource implements SplitPointDataSource<Sheet, SheetDataSou
                 if (!previousSheets.isEmpty()) {
                     previousSheets = new LinkedList<>();
                 }
+                firstSheetOfKeepNode = new HashMap<>();
+                lastSheetOfKeepNode = new HashMap<>();
             }
             int currentSize = sheetBuffer.size();
             while (psb.hasNext() && currentSize == sheetBuffer.size()) {
@@ -430,7 +443,7 @@ public class SheetDataSource implements SplitPointDataSource<Sheet, SheetDataSou
                     }
                     s.breakable(br);
                 }
-                keepWithPreviousSheets(previousSheets, p.keepPreviousSheets(), rcontext);
+                applyKeepWithPreviousSheets(p);
                 volBreakAllowed &= p.allowsVolumeBreak();
                 if (!sectionProperties.duplex() || pageIndex % 2 == 1 || volumeEnded) {
                     rcontext.getRefs().keepBreakable(si, volBreakAllowed);
@@ -467,21 +480,56 @@ public class SheetDataSource implements SplitPointDataSource<Sheet, SheetDataSou
     }
 
     /**
-     * Keep the sheet that is currently being built together with the <code>n</code> previous
-     * sheets.
+     * Apply keep-with-previous-sheets for the OBFL blocks that end on page <code>p</code>, which is
+     * on the sheet currently being built. The last sheet of such a block is kept together with as
+     * many sheets before it as the attribute says, but never with sheets before the block's first
+     * sheet.
+     *
+     * @param p The page that was just added to the sheet currently being built.
+     */
+    private void applyKeepWithPreviousSheets(PageImpl p) {
+        // Record the first and last sheet of each node that has rows on this page. This relies on
+        // the pages of a block sequence being passed here in order: the first sheet seen for a node
+        // is then its first sheet, and the sheet seen most recently is its last sheet so far.
+        for (BlockAddress node : p.getKeepWithPreviousSheetsNodesOnPage()) {
+            firstSheetOfKeepNode.putIfAbsent(node, sheetIndex);
+            lastSheetOfKeepNode.put(node, sheetIndex);
+        }
+        // Apply the keeps of the OBFL blocks that end on this page, limited to their own sheets
+        for (Map.Entry<BlockAddress, Integer> ending : p.getKeepWithPreviousSheetsEndingHere().entrySet()) {
+            Integer firstSheet = firstSheetOfKeepNode.get(ending.getKey());
+            if (firstSheet == null) {
+                continue;
+            }
+            int lastSheet = lastSheetOfKeepNode.get(ending.getKey());
+            int sheetsToKeep = Math.min(ending.getValue(), lastSheet - firstSheet);
+            keepSheetWithPreviousSheets(previousSheets, sheetIndex - lastSheet, sheetsToKeep, rcontext);
+        }
+    }
+
+    /**
+     * Keep a sheet together with the <code>sheetsToKeep</code> sheets before it.
      *
      * @param previousSheets All the sheets previously created from the current block sequence,
      *                       starting with the most recent one (the one before the sheet we are
      *                       currently building).
-     * @param n              The number of sheets to keep together, excluding the one currently
-     *                       being built.
+     * @param sheetsBack     How far back from the sheet currently being built the sheet to keep
+     *                       is. 0 means the sheet currently being built.
+     * @param sheetsToKeep   The number of sheets before the sheet to keep that are kept with it.
      * @param rcontext       The current {@link DefaultContext}.
      */
-    private static void keepWithPreviousSheets(Iterable<SheetIdentity> previousSheets, int n, DefaultContext rcontext) {
+    private static void keepSheetWithPreviousSheets(
+        Iterable<SheetIdentity> previousSheets,
+        int sheetsBack,
+        int sheetsToKeep,
+        DefaultContext rcontext
+    ) {
         for (SheetIdentity s : previousSheets) {
-            if (n > 0) {
+            if (sheetsBack > 0) {
+                sheetsBack--;
+            } else if (sheetsToKeep > 0) {
                 rcontext.getRefs().keepBreakable(s, false);
-                n--;
+                sheetsToKeep--;
             } else {
                 break;
             }

@@ -5,6 +5,7 @@ import org.daisy.dotify.api.writer.Row;
 import org.daisy.dotify.common.splitter.SplitPointUnit;
 import org.daisy.dotify.formatter.impl.row.LineProperties;
 import org.daisy.dotify.formatter.impl.row.RowImpl;
+import org.daisy.dotify.formatter.impl.search.BlockAddress;
 import org.daisy.dotify.formatter.impl.search.VolumeKeepPriority;
 
 import java.util.ArrayList;
@@ -26,6 +27,8 @@ class RowGroup implements SplitPointUnit {
     private final boolean breakable, skippable, collapsible, lazyCollapse;
     private final List<String> ids;
     private final int keepWithNextSheets, keepWithPreviousSheets;
+    private final BlockAddress keepWithPreviousSheetsNode;
+    private final List<BlockAddress> ancestorsWithKeepWithPreviousSheets;
     private final VolumeKeepPriority avoidVolumeBreakAfterPriority;
     private final boolean lastInBlock;
     private final boolean mergeable;
@@ -39,6 +42,8 @@ class RowGroup implements SplitPointUnit {
         private final float rowDefault;
         private boolean breakable = false, skippable = false, collapsible = false;
         private int keepWithNextSheets = 0, keepWithPreviousSheets = 0;
+        private BlockAddress keepWithPreviousSheetsNode = null;
+        private List<BlockAddress> ancestorsWithKeepWithPreviousSheets = Collections.emptyList();
         private boolean lazyCollapse = true;
         private VolumeKeepPriority avoidVolumeBreakAfterPriority = VolumeKeepPriority.empty();
         private boolean lastInBlock = false;
@@ -112,8 +117,27 @@ class RowGroup implements SplitPointUnit {
             return this;
         }
 
-        Builder keepWithPreviousSheets(int value) {
+        /**
+         * Sets the keep-with-previous-sheets of the OBFL block (node) that ends in this row group.
+         *
+         * @param node  the node, identified by the address of its first block
+         * @param value the number of sheets to keep, 0 if the node has no keep-with-previous-sheets
+         * @see org.daisy.dotify.formatter.impl.core.Block#getFirstBlockOfOriginNode()
+         */
+        Builder keepWithPreviousSheets(BlockAddress node, int value) {
+            this.keepWithPreviousSheetsNode = node;
             this.keepWithPreviousSheets = value;
+            return this;
+        }
+
+        /**
+         * Sets the ancestor nodes with keep-with-previous-sheets of this row group's block.
+         *
+         * @param value the nodes, each identified by the address of its first block
+         * @see org.daisy.dotify.formatter.impl.core.Block#getAncestorsWithKeepWithPreviousSheets()
+         */
+        Builder ancestorsWithKeepWithPreviousSheets(List<BlockAddress> value) {
+            this.ancestorsWithKeepWithPreviousSheets = value;
             return this;
         }
 
@@ -165,6 +189,8 @@ class RowGroup implements SplitPointUnit {
         }
         this.keepWithNextSheets = builder.keepWithNextSheets;
         this.keepWithPreviousSheets = builder.keepWithPreviousSheets;
+        this.keepWithPreviousSheetsNode = builder.keepWithPreviousSheetsNode;
+        this.ancestorsWithKeepWithPreviousSheets = builder.ancestorsWithKeepWithPreviousSheets;
         this.avoidVolumeBreakAfterPriority = builder.avoidVolumeBreakAfterPriority;
         this.lastInBlock = builder.lastInBlock;
         this.mergeable = builder.mergeable;
@@ -189,6 +215,8 @@ class RowGroup implements SplitPointUnit {
         this.lazyCollapse = template.lazyCollapse;
         this.keepWithNextSheets = template.keepWithNextSheets;
         this.keepWithPreviousSheets = template.keepWithPreviousSheets;
+        this.keepWithPreviousSheetsNode = template.keepWithPreviousSheetsNode;
+        this.ancestorsWithKeepWithPreviousSheets = template.ancestorsWithKeepWithPreviousSheets;
         this.avoidVolumeBreakAfterPriority = template.avoidVolumeBreakAfterPriority;
         this.lastInBlock = template.lastInBlock;
         this.mergeable = template.mergeable;
@@ -315,6 +343,14 @@ class RowGroup implements SplitPointUnit {
 
     public int getKeepWithPreviousSheets() {
         return keepWithPreviousSheets;
+    }
+
+    public BlockAddress getKeepWithPreviousSheetsNode() {
+        return keepWithPreviousSheetsNode;
+    }
+
+    public List<BlockAddress> getAncestorsWithKeepWithPreviousSheets() {
+        return ancestorsWithKeepWithPreviousSheets;
     }
 
     /**

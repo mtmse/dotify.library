@@ -868,7 +868,11 @@ public class PageSequenceBuilder2 {
         if (keepNextSheets > 0) {
             p.setAllowsVolumeBreak(false);
         }
-        p.setKeepWithPreviousSheets(rg.getKeepWithPreviousSheets());
+        p.addKeepWithPreviousSheetsEndingHere(
+            rg.getKeepWithPreviousSheetsNode(),
+            rg.getKeepWithPreviousSheets()
+        );
+        p.addKeepWithPreviousSheetsNodesOnPage(rg.getAncestorsWithKeepWithPreviousSheets());
     }
 
     private void reassignCollection() throws PaginatorException {
